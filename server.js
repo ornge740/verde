@@ -1,6 +1,8 @@
 'use strict';
 /* =========================================================================
- * e-Mola REST Gateway  (para deploy no Render.com)
+ * e-Mola REST Gateway 2 — GATEWAY 2 (instancia separada, para o Render.com)
+ * Comunicaca com a config remota do projecto do dono (app-config).
+ * (cabecalho original do gateway 1 mantido abaixo)
  * -------------------------------------------------------------------------
  * Substitui o gateway antigo: expõe os 7 endpoints REST que o app já chama
  * e traduz cada um para o SOAP real do EmolaGw (apiemola.movitel.co.mz:8620).
@@ -729,7 +731,7 @@ function transportError(res, t) {
   json(res, 502, { ok: false, code: 'TRANSPORT', error: 'Erro de conexao', error_kind: 'transport',
     message: 'Erro de conexao com a rede e-Mola (gateway indisponivel ou timeout): ' + (t.message || t.status || '') });
 }
-const BUILD = 'gw-2026.12.19-sego-b158'; // b140: copia de deploy da sego (master limpo)
+const BUILD = 'gw-2026.12.20-gw2-b163'; // b140: copia de deploy da sego (master limpo)
 const is01 = (p) => p.error === '01';
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 // aceita +258 84 123 4567, 258841234567, 84 123 4567... -> 9 digitos locais
