@@ -1,15 +1,12 @@
 {
-  "name": "emola-gateway-sego",
+  "name": "emola-gateway-2",
   "version": "1.0.0",
-  "description": "Gateway eMola sego",
-  "main": "server.js",
+  "private": true,
+  "description": "eMola GATEWAY 2 (b163) — zero deps; config remota via app-config do projecto do dono",
   "scripts": {
     "start": "node server.js"
   },
   "engines": {
     "node": ">=18"
-  },
-  "license": "UNLICENSED",
-  "private": true
+  }
 }
-
