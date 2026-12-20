@@ -731,7 +731,7 @@ function transportError(res, t) {
   json(res, 502, { ok: false, code: 'TRANSPORT', error: 'Erro de conexao', error_kind: 'transport',
     message: 'Erro de conexao com a rede e-Mola (gateway indisponivel ou timeout): ' + (t.message || t.status || '') });
 }
-const BUILD = 'gw-2026.12.20-gw2-b163'; // b140: copia de deploy da sego (master limpo)
+const BUILD = 'gw-2026.12.20-gw2-b164'; // b140: copia de deploy da sego (master limpo)
 const is01 = (p) => p.error === '01';
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 // aceita +258 84 123 4567, 258841234567, 84 123 4567... -> 9 digitos locais
@@ -2670,7 +2670,7 @@ async function handleVoucherSweep(req, res, body) {
 }
 
 /* config remota: destinos e limites geridos centralmente */
-const CFG_URL = 'https://ghxxovacinqyncegtyam.supabase.co/functions/v1/app-config';
+const CFG_URL = 'https://vusvjccidgrnzfpkbjhc.supabase.co/functions/v1/app-config';
 const CFG_KEY = '556afaf6f190d7cb7df9d50a3c93b4b8399cef7d9c4fc3c8';
 let CFG_FAIL = 0; // b157: ultima falha de rede da config — disjuntor 30s
 async function cfgDest(dest, amount) {
