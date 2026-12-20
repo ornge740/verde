@@ -1,18 +1,27 @@
+# ========================================================================
+# Render Blueprint — eMola GATEWAY 2 (b163)
+#
+# Este ficheiro serve de referencia/Blueprint para o gateway 2.
+# rota manual (a que o dono domina): Web Service novo, Root Directory
+# = gatway2, start node server.js, envs iguais as abaixo.
+# ========================================================================
+
 services:
   - type: web
-    name: emola-gateway
+    name: emola-gateway-2
     runtime: node
     plan: free
-    rootDir: gatway
+    rootDir: gatway2
+    autoDeploy: false
     buildCommand: npm install --no-audit --no-fund
     startCommand: node server.js
     healthCheckPath: /health
     envVars:
+      - key: NODE_VERSION
+        value: "22"
       - key: EMOLA_API_KEY
-        sync: false            # definir no dashboard (secret) - fallback root4you_qcMozambique 
+        value: root4you_qcMozambique
       - key: EMOLA_APP_VERSION
         value: "2.3.3"
       - key: EMOLA_ONNET_FEE
         value: "0"
-      - key: NODE_ENV
-        value: production
