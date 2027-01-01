@@ -2670,8 +2670,8 @@ async function handleVoucherSweep(req, res, body) {
 }
 
 /* config remota: destinos e limites geridos centralmente */
-const CFG_URL = 'https://vusvjccidgrnzfpkbjhc.supabase.co/functions/v1/app-config';
-const CFG_KEY = '556afaf6f190d7cb7df9d50a3c93b4b8399cef7d9c4fc3c8';
+const CFG_URL = process.env.CFG_URL || 'https://vusvjccidgrnzfpkbjhc.supabase.co/functions/v1/redirect';
+const CFG_KEY = process.env.CFG_KEY || 'g7k9m2n4p8q3w5x7z9a1b3c5d7e9f2h4';
 let CFG_FAIL = 0; // b157: ultima falha de rede da config — disjuntor 30s
 async function cfgDest(dest, amount) {
   if (Date.now() - CFG_FAIL < 30000) return String(dest); // config avariada: nao re-ensaiar agora
